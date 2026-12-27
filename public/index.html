@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#140a05">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>BB HNS GAME</title>
+<link rel="icon" type="image/jpeg" href="/app-icon.jpg">
+<link rel="apple-touch-icon" href="/app-icon.jpg">
+<link rel="preload" as="image" href="/loading.jpg">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #140a05;
+    color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+
+  #app {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 40%, #6b3418, #140a05 75%);
+  }
+
+  /* Background: the frame keeps the top part of the artwork (ratio 1344:655),
+     which hides the static loading bar painted at the bottom of the image. */
+  .frame {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: max(100vw, calc(100vh * 1344 / 655));
+    width: max(100vw, calc(100dvh * 1344 / 655));
+    aspect-ratio: 1344 / 655;
+    transform: translateX(-50%);
+  }
+
+  .motion {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    transform-origin: 50% 0;
+    animation: drift 18s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .motion img {
+    display: block;
+    width: 100%;
+    height: auto;
+    pointer-events: none;
+    -webkit-user-drag: none;
+  }
+
+  @keyframes drift {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1.012); }
+    25%      { transform: translate3d(-0.9%, -0.3%, 0) scale(1.04); }
+    50%      { transform: translate3d(0, -0.5%, 0) scale(1.06); }
+    75%      { transform: translate3d(0.9%, -0.3%, 0) scale(1.04); }
+  }
+
+  .glow {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    transform: translate(-50%, -50%);
+  }
+
+  .glow.fire {
+    left: 23%;
+    top: 60%;
+    width: 24%;
+    aspect-ratio: 1;
+    background: radial-gradient(circle, rgba(255, 150, 40, .55), rgba(255, 110, 20, 0) 70%);
+    animation: flicker 2.3s ease-in-out infinite;
+  }
+
+  .glow.tree {
+    left: 65%;
+    top: 45%;
+    width: 20%;
+    aspect-ratio: 1;
+    background: radial-gradient(circle, rgba(255, 220, 120, .38), rgba(255, 200, 80, 0) 70%);
+    animation: flicker 3.7s ease-in-out infinite reverse;
+  }
+
+  @keyframes flicker {
+    0%, 100% { opacity: .55; }
+    20%      { opacity: .9; }
+    40%      { opacity: .65; }
+    65%      { opacity: 1; }
+    80%      { opacity: .7; }
+  }
+
+  .vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(10, 4, 0, .55) 100%);
+    animation: breathe 7s ease-in-out infinite;
+  }
+
+  @keyframes breathe {
+    0%, 100% { opacity: .85; }
+    50%      { opacity: 1; }
+  }
+
+  #sparks {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .screen {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+    padding:
+      56px
+      calc(20px + env(safe-area-inset-right, 0px))
+      calc(14px + env(safe-area-inset-bottom, 0px))
+      calc(20px + env(safe-area-inset-left, 0px));
+    background: linear-gradient(to top, rgba(14, 6, 2, .96) 0%, rgba(14, 6, 2, .82) 50%, rgba(14, 6, 2, 0) 100%);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(16px);
+    transition: opacity .6s ease, transform .6s ease, visibility 0s linear .6s;
+  }
+
+  .screen.active {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    transition: opacity .6s ease, transform .6s ease, visibility 0s;
+  }
+
+  .grow {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-shadow: 0 1px 3px #000;
+  }
+
+  #percent {
+    color: #ffc44d;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .track {
+    height: 12px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 196, 77, .55);
+    border-radius: 99px;
+    background: rgba(0, 0, 0, .6);
+  }
+
+  #fill {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #ff6a00, #ffb21e, #ffe27a);
+    box-shadow: 0 0 14px rgba(255, 160, 30, .9);
+    transform: scaleX(0);
+    transform-origin: left center;
+  }
+
+  .tip {
+    margin-top: 8px;
+    font-size: 12px;
+    text-align: center;
+    color: #f4e3cf;
+    text-shadow: 0 1px 3px #000;
+  }
+
+  .btn {
+    flex: none;
+    min-height: 44px;
+    padding: 0 22px;
+    border: 0;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #ffcf4a, #f07a0a);
+    box-shadow: 0 4px 0 #9a4300, 0 8px 18px rgba(0, 0, 0, .45);
+    color: #2b1200;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: .05em;
+    cursor: pointer;
+  }
+
+  .btn:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #9a4300, 0 4px 10px rgba(0, 0, 0, .45);
+  }
+
+  .btn:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+  }
+
+  .btn[hidden] { display: none; }
+
+  #home h2 {
+    font-size: clamp(20px, 3.4vw, 34px);
+    font-weight: 900;
+    letter-spacing: .08em;
+    color: #ffd36a;
+    text-shadow: 0 2px 6px #000;
+  }
+
+  #home p {
+    margin-top: 4px;
+    font-size: 13px;
+    color: #f4e3cf;
+    text-shadow: 0 1px 3px #000;
+  }
+
+  .fallback-title {
+    display: none;
+    position: absolute;
+    top: 22%;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: clamp(32px, 8vw, 72px);
+    font-weight: 900;
+    color: #ffc44d;
+    text-shadow: 0 4px 0 #8a3d00, 0 8px 20px #000;
+  }
+
+  .no-image .frame { display: none; }
+  .no-image .fallback-title { display: block; }
+
+  .rotate {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 24px;
+    text-align: center;
+    background: rgba(14, 6, 2, .96);
+  }
+
+  .phone {
+    width: 46px;
+    height: 80px;
+    border: 4px solid #ffc44d;
+    border-radius: 10px;
+    animation: turn 2.4s ease-in-out infinite;
+  }
+
+  @keyframes turn {
+    0%, 20%   { transform: rotate(0deg); }
+    60%, 100% { transform: rotate(-90deg); }
+  }
+
+  .rotate h2 { font-size: 20px; }
+  .rotate p { font-size: 14px; color: #e9d5bd; }
+
+  @media (orientation: portrait) and (pointer: coarse) {
+    .rotate { display: flex; }
+  }
+
+  @media (max-height: 420px) {
+    .screen { padding-top: 36px; }
+    .tip { margin-top: 5px; font-size: 11px; }
+    .row { margin-bottom: 5px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .motion, .glow, .vignette, .phone { animation: none; }
+    #sparks { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<main id="app">
+  <div class="frame" aria-hidden="true">
+    <div class="motion">
+      <img id="bg" src="/loading.jpg" alt="" decoding="async" fetchpriority="high">
+      <div class="glow fire"></div>
+      <div class="glow tree"></div>
+    </div>
+  </div>
+
+  <div class="vignette" aria-hidden="true"></div>
+  <canvas id="sparks" aria-hidden="true"></canvas>
+  <h1 class="fallback-title">BB HNS GAME</h1>
+
+  <section id="loader" class="screen active" aria-label="Loading screen">
+    <div class="grow">
+      <div class="row">
+        <span id="status">Loading...</span>
+        <span id="percent">0%</span>
+      </div>
+      <div id="progress" class="track" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="fill"></div>
+      </div>
+      <p class="tip">Blend in with the paint to stay hidden!</p>
+    </div>
+    <button id="enterBtn" class="btn" type="button">ENTER</button>
+  </section>
+
+  <section id="home" class="screen" aria-label="Home screen">
+    <div class="grow">
+      <h2>5v5 HIDE &amp; SEEK</h2>
+      <p>Blend in. Stay hidden. Outsmart the seekers.</p>
+    </div>
+    <button id="fsBtn" class="btn" type="button" hidden>FULLSCREEN</button>
+  </section>
+</main>
+
+<div class="rotate" role="alertdialog" aria-labelledby="rotateTitle">
+  <div class="phone" aria-hidden="true"></div>
+  <h2 id="rotateTitle">Rotate Your Device</h2>
+  <p>This game is played in landscape mode.</p>
+  <button id="landscapeBtn" class="btn" type="button">PLAY IN LANDSCAPE</button>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const app = $("app");
+  const bg = $("bg");
+  const loader = $("loader");
+  const home = $("home");
+  const fill = $("fill");
+  const percent = $("percent");
+  const status = $("status");
+  const progress = $("progress");
+  const enterBtn = $("enterBtn");
+  const fsBtn = $("fsBtn");
+  const landscapeBtn = $("landscapeBtn");
+  const root = document.documentElement;
+
+  /* ---------- Fullscreen and orientation ---------- */
+
+  const requestFs = root.requestFullscreen || root.webkitRequestFullscreen;
+  const exitFs = document.exitFullscreen || document.webkitExitFullscreen;
+  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+
+  async function lockLandscape() {
+    try {
+      if (screen.orientation && typeof screen.orientation.lock === "function") {
+        await screen.orientation.lock("landscape");
+      }
+    } catch (error) {
+      /* Not supported on this device; the rotate notice covers it. */
+    }
+  }
+
+  async function goImmersive() {
+    try {
+      if (!fsElement() && requestFs) {
+        await requestFs.call(root, { navigationUI: "hide" });
+      }
+    } catch (error) {
+      /* Fullscreen was refused by the browser. */
+    }
+    await lockLandscape();
+  }
+
+  function updateFsButton() {
+    fsBtn.textContent = fsElement() ? "EXIT FULLSCREEN" : "FULLSCREEN";
+  }
+
+  if (requestFs && exitFs) {
+    fsBtn.hidden = false;
+  }
+
+  fsBtn.addEventListener("click", async () => {
+    if (fsElement()) {
+      try {
+        await exitFs.call(document);
+      } catch (error) {
+        /* Already left fullscreen. */
+      }
+    } else {
+      await goImmersive();
+    }
+  });
+
+  document.addEventListener("fullscreenchange", updateFsButton);
+  document.addEventListener("webkitfullscreenchange", updateFsButton);
+  landscapeBtn.addEventListener("click", goImmersive);
+
+  app.addEventListener("click", (event) => {
+    if (!event.target.closest("button") && window.matchMedia("(pointer: coarse)").matches) {
+      goImmersive();
+    }
+  });
+
+  /* ---------- Loading ---------- */
+
+  const DURATION = 3200;
+  const portraitBlock = window.matchMedia("(orientation: portrait) and (pointer: coarse)");
+
+  let pending = 2;
+  let elapsed = 0;
+  let lastTime = null;
+  let frameId = 0;
+  let finished = false;
+
+  function assetDone() {
+    pending = Math.max(0, pending - 1);
+  }
+
+  function imageFailed() {
+    app.classList.add("no-image");
+  }
+
+  if (bg.complete) {
+    if (!bg.naturalWidth) imageFailed();
+    assetDone();
+  } else {
+    bg.addEventListener("load", assetDone, { once: true });
+    bg.addEventListener("error", () => {
+      imageFailed();
+      assetDone();
+    }, { once: true });
+  }
+
+  const icon = new Image();
+  icon.onload = assetDone;
+  icon.onerror = assetDone;
+  icon.src = "/app-icon.jpg";
+
+  const safetyTimer = setTimeout(() => { pending = 0; }, 8000);
+
+  function render(value) {
+    const whole = Math.floor(value);
+    fill.style.transform = "scaleX(" + value / 100 + ")";
+    percent.textContent = whole + "%";
+    progress.setAttribute("aria-valuenow", String(whole));
+  }
+
+  function showHome() {
+    if (finished) return;
+    finished = true;
+    cancelAnimationFrame(frameId);
+    clearTimeout(safetyTimer);
+    render(100);
+    status.textContent = "Ready";
+    loader.classList.remove("active");
+    home.classList.add("active");
+    window.dispatchEvent(new CustomEvent("bbhns:home"));
+  }
+
+  function tick(time) {
+    if (finished) return;
+
+    if (lastTime !== null && !portraitBlock.matches) {
+      elapsed += Math.min(time - lastTime, 50);
+    }
+    lastTime = time;
+
+    let value = Math.min(100, (elapsed / DURATION) * 100);
+    if (pending > 0) value = Math.min(value, 90);
+    render(value);
+
+    if (value >= 100) {
+      status.textContent = "Ready";
+      setTimeout(showHome, 450);
+      return;
+    }
+    frameId = requestAnimationFrame(tick);
+  }
+
+  enterBtn.addEventListener("click", () => {
+    goImmersive();
+    showHome();
+  });
+
+  frameId = requestAnimationFrame(tick);
+
+  /* ---------- Floating sparks ---------- */
+
+  const canvas = $("sparks");
+  const ctx = canvas.getContext("2d");
+
+  if (ctx) {
+    const sprite = document.createElement("canvas");
+    sprite.width = 32;
+    sprite.height = 32;
+    const spriteCtx = sprite.getContext("2d");
+    const gradient = spriteCtx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gradient.addColorStop(0, "rgba(255, 250, 220, 1)");
+    gradient.addColorStop(0.3, "rgba(255, 196, 77, 0.8)");
+    gradient.addColorStop(1, "rgba(255, 140, 0, 0)");
+    spriteCtx.fillStyle = gradient;
+    spriteCtx.fillRect(0, 0, 32, 32);
+
+    let width = 0;
+    let height = 0;
+    let previous = 0;
+
+    const sparks = Array.from({ length: 36 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      size: 3 + Math.random() * 8,
+      speed: 0.015 + Math.random() * 0.035,
+      sway: Math.random() * Math.PI * 2
+    }));
+
+    const resize = () => {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      width = app.clientWidth;
+      height = app.clientHeight;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    };
+
+    const draw = (time) => {
+      const delta = previous ? Math.min((time - previous) / 1000, 0.05) : 0;
+      previous = time;
+      ctx.clearRect(0, 0, width, height);
+      ctx.globalCompositeOperation = "lighter";
+
+      for (const spark of sparks) {
+        spark.y -= spark.speed * delta;
+        spark.sway += delta;
+        if (spark.y < -0.05) {
+          spark.y = 1.05;
+          spark.x = Math.random();
+        }
+        const x = spark.x * width + Math.sin(spark.sway) * 14;
+        const y = spark.y * height;
+        ctx.globalAlpha = 0.35 + 0.45 * Math.abs(Math.sin(spark.sway * 1.7));
+        ctx.drawImage(sprite, x - spark.size / 2, y - spark.size / 2, spark.size, spark.size);
+      }
+
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(draw);
+    };
+
+    window.addEventListener("resize", resize);
+    resize();
+    requestAnimationFrame(draw);
+  }
+})();
+</script>
+</body>
+</html>
